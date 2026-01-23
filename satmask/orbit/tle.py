@@ -129,6 +129,80 @@ def filter_visible_positions(
     return mask
 
 
+def _circle_overlap_fraction(r: float, R: float, d: float) -> float:
+    """Return fractional overlap area of two circles of radii r (sun) and R (earth) separated by d.
+
+    All inputs in the same units (radians here for angular radii). Returns fraction of the small circle (area of 'r') that is covered by overlap.
+    """
+    # if no overlap
+    if d >= r + R:
+        return 0.0
+    # if one circle is fully inside the other
+    if d <= abs(R - r):
+        return 1.0 if r <= R else (np.pi * r * r) / (np.pi * r * r)
+
+    # general overlap area (two-circle intersection)
+    # use formula for area, then divide by small circle area (pi*r^2)
+    r2 = r * r
+    R2 = R * R
+    d2 = d * d
+
+    alpha = np.arccos((d2 + r2 - R2) / (2 * d * r))
+    beta = np.arccos((d2 + R2 - r2) / (2 * d * R))
+    overlap = r2 * alpha + R2 * beta - 0.5 * np.sqrt(max(0.0, (-d + r + R) * (d + r - R) * (d - r + R) * (d + r + R)))
+    small_area = np.pi * r2
+    return float(np.clip(overlap / small_area, 0.0, 1.0))
+
+
+def shadow_status_from_positions(sat_pos: np.ndarray, sun_pos: np.ndarray, earth_radius_km: float = 6371.0, sun_radius_km: float = 695700.0) -> np.ndarray:
+    """Determine shadow status for each position.
+
+    Returns integer array: 0=lit, 1=penumbra, 2=umbra
+
+    Algorithm (per-satellite, per-time):
+      - compute vector from satellite to Sun and to Earth center
+      - compute angular radii (alpha_e, alpha_s) = arcsin(radius / distance)
+      - compute angular separation between Sun and Earth centers as seen from satellite
+      - if sep <= alpha_e - alpha_s => umbra
+      - elif sep <= alpha_e + alpha_s => penumbra
+      - else lit
+    """
+    sat_pos = np.asarray(sat_pos)
+    sun_pos = np.asarray(sun_pos)
+    n = sat_pos.shape[0]
+    status = np.zeros(n, dtype=int)
+
+    for i in range(n):
+        sp = sat_pos[i]
+        ss = sun_pos[i]
+        # vector from satellite to sun and to earth center
+        v_sun = ss - sp
+        v_earth = -sp
+        d_sun = np.linalg.norm(v_sun)
+        d_earth = np.linalg.norm(v_earth)
+        if d_sun == 0 or d_earth == 0:
+            status[i] = 0
+            continue
+
+        # angular radii
+        alpha_s = np.arcsin(min(1.0, sun_radius_km / d_sun))
+        alpha_e = np.arcsin(min(1.0, earth_radius_km / d_earth))
+
+        # angular separation between sun and earth centers as seen from satellite
+        cos_sep = np.dot(v_sun, v_earth) / (d_sun * d_earth)
+        cos_sep = float(np.clip(cos_sep, -1.0, 1.0))
+        sep = np.arccos(cos_sep)
+
+        if sep <= max(0.0, alpha_e - alpha_s):
+            status[i] = 2  # umbra
+        elif sep <= (alpha_e + alpha_s):
+            status[i] = 1  # penumbra
+        else:
+            status[i] = 0  # lit
+
+    return status
+
+
 def compute_illumination_fraction(
     sat: EarthSatellite, times, lat: Optional[float], lon: Optional[float], elevation_m: Optional[float]
 ) -> np.ndarray:
@@ -137,7 +211,10 @@ def compute_illumination_fraction(
     Returns array of fractions in [0, 1]. If observer lat/lon is None, returns fraction based on phase angle between
     sun-satellite and satellite-observer vectors computed with Earth's center as proxy for observer.
 
-    Note: This is an approximation sufficient for filtering; for precise photometry, use detailed BRDF/phase models.
+    This implementation improves on a simple phase-only model by accounting for Earth's umbral and penumbral
+    occlusion of the Sun (partial or total eclipses). The final illumination is roughly:
+      illumination = phase_fraction * solar_visibility_fraction
+    where solar_visibility_fraction accounts for partial/total blocking by the Earth as seen from the satellite.
     """
     # load ephemeris lazily
     eph = load("de421.bsp")
@@ -150,23 +227,49 @@ def compute_illumination_fraction(
         observer = wgs84.latlon(latitude_degrees=lat, longitude_degrees=lon, elevation_m=elevation_m or 0)
         obs_pos = observer.at(times).position.km.T
     else:
-        # use Earth's center as proxy (sub-optimal but OK for coarse filtering)
+        # use Earth's center as proxy
         obs_pos = np.zeros_like(sat_pos)
 
     v_sun = sun_pos - sat_pos
     v_obs = obs_pos - sat_pos
 
-    # angle between v_sun and v_obs
+    # phase angle between sun direction and observer direction (as seen from satellite)
     dot = np.sum(v_sun * v_obs, axis=1)
     norms = np.linalg.norm(v_sun, axis=1) * np.linalg.norm(v_obs, axis=1)
-    # avoid division by zero
     norms = np.where(norms == 0, 1e-12, norms)
     cos_phase = dot / norms
     cos_phase = np.clip(cos_phase, -1.0, 1.0)
     phase_rad = np.arccos(cos_phase)
+    phase_frac = (1.0 + np.cos(phase_rad)) / 2.0
 
-    frac = (1.0 + np.cos(phase_rad)) / 2.0
-    return frac
+    # compute shadow status and solar visibility
+    status = shadow_status_from_positions(sat_pos, sun_pos)
+    solar_vis = np.ones(len(status), dtype=float)
+    # if umbra -> zero
+    solar_vis[status == 2] = 0.0
+    # if penumbra -> compute partial blocking fraction
+    pen_idx = np.where(status == 1)[0]
+    if pen_idx.size > 0:
+        for i in pen_idx:
+            sp = sat_pos[i]
+            ss = sun_pos[i]
+            v_sun = ss - sp
+            v_earth = -sp
+            d_sun = np.linalg.norm(v_sun)
+            d_earth = np.linalg.norm(v_earth)
+            alpha_s = np.arcsin(min(1.0, 695700.0 / d_sun))
+            alpha_e = np.arcsin(min(1.0, 6371.0 / d_earth))
+            # angular separation
+            cos_sep = np.dot(v_sun, v_earth) / (d_sun * d_earth)
+            cos_sep = float(np.clip(cos_sep, -1.0, 1.0))
+            sep = np.arccos(cos_sep)
+            overlap_frac = _circle_overlap_fraction(alpha_s, alpha_e, sep)
+            # fraction of solar disk still visible
+            solar_vis[i] = max(0.0, 1.0 - overlap_frac)
+
+    illum = phase_frac * solar_vis
+    # clip numerical issues
+    return np.clip(illum, 0.0, 1.0)
 
 
 def filter_by_illumination(

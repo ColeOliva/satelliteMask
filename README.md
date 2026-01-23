@@ -24,5 +24,3 @@ satmask/
 ├── demo/
 └── tests/
 ```
-
-Interview hook: “I extract observation metadata directly from FITS headers to ensure reproducibility.”
