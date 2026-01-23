@@ -11,8 +11,8 @@ def extract_fits_metadata(path: str) -> Dict[str, Any]:
       - ra, dec (float, degrees) if present
       - lat, lon, alt (observer) if present
 
-    This function imports astropy lazily so tests that don't require FITS can import this module
-    without astropy.
+    This function imports astropy lazily. Tests that don't require FITS can import this
+    module even if astropy isn't available.
     """
     try:
         from astropy.io import fits

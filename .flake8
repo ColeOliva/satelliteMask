@@ -1,0 +1,15 @@
+[flake8]
+max-line-length = 79
+exclude =
+    .venv,
+    venv,
+    .git,
+    __pycache__,
+    build,
+    dist,
+    .github,
+    demo,
+    de421.bsp
+per-file-ignores =
+    # allow long lines in generated files or data
+    scripts/run_cli_debug.py:E501

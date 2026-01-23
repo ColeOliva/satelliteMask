@@ -49,7 +49,9 @@ def sky_to_pixel(
     """
     # focal scale: pixels per radian on tangent plane
     fov_rad = math.radians(fov_deg)
-    focal_scale = width / (2.0 * math.tan(fov_rad / 2.0))
+    focal_scale = width / (
+        2.0 * math.tan(fov_rad / 2.0)
+    )
 
     px = (width / 2.0) + x * focal_scale
     py = (height / 2.0) - y * focal_scale  # y downwards in image coordinates

@@ -13,5 +13,5 @@ def test_center_maps_to_center():
         width=w,
         height=h,
     )
-    assert abs(px - w/2) < 1e-6
-    assert abs(py - h/2) < 1e-6
+    assert abs(px - w / 2) < 1e-6
+    assert abs(py - h / 2) < 1e-6

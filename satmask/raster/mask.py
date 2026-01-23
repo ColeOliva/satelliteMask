@@ -14,7 +14,12 @@ def create_blank_mask(width: int, height: int) -> np.ndarray:
     return np.zeros((height, width), dtype=np.uint8)
 
 
-def draw_trail(mask: np.ndarray, p1: Tuple[float, float], p2: Tuple[float, float], trail_width: int = 3):
+def draw_trail(
+    mask: np.ndarray,
+    p1: Tuple[float, float],
+    p2: Tuple[float, float],
+    trail_width: int = 3,
+):
     """Draws an anti-aliased line between p1 and p2 into mask (binary 0/255)."""
     x1, y1 = int(round(p1[0])), int(round(p1[1]))
     x2, y2 = int(round(p2[0])), int(round(p2[1]))
@@ -45,7 +50,9 @@ def save_mask_png(path: str, mask: np.ndarray) -> None:
         Image.fromarray(mask).save(path)
 
 
-def overlay_mask_on_image(image_path: str, mask: np.ndarray, out_path: str, alpha: float = 0.5) -> None:
+def overlay_mask_on_image(
+    image_path: str, mask: np.ndarray, out_path: str, alpha: float = 0.5
+) -> None:
     """Overlay binary mask on image and save as PNG.
 
     Currently supports PNG/JPEG input or FITS (if extension is .fits) by loading with OpenCV or astropy.
@@ -64,13 +71,15 @@ def overlay_mask_on_image(image_path: str, mask: np.ndarray, out_path: str, alph
             arr = data if data is not None else np.zeros_like(mask)
             arr = arr.astype(float)
             if arr.max() > arr.min():
-                denom = (arr.max() - arr.min())
+                denom = arr.max() - arr.min()
                 arr = 255.0 * (arr - arr.min()) / denom
             img = Image.fromarray(arr.astype(np.uint8)).convert("RGB")
     else:
         img = Image.open(image_path).convert("RGB")
 
-    mask_img = Image.fromarray((mask > 0).astype(np.uint8) * 255).convert("L")
+    mask_img = Image.fromarray(
+        (mask > 0).astype(np.uint8) * 255
+    ).convert("L")
     red = Image.new("RGB", img.size, (255, 0, 0))
     blended = Image.composite(red, img, mask_img)
     out = Image.blend(img, blended, alpha)
@@ -90,10 +99,26 @@ def compute_overlap_metrics(gt_mask: np.ndarray, pred_mask: np.ndarray) -> dict:
     fn = np.logical_and(gt, np.logical_not(pr)).sum()
 
     union = np.logical_or(gt, pr).sum()
-    iou = tp / union if union > 0 else 1.0 if not (gt.any() or pr.any()) else 0.0
-    precision = tp / (tp + fp) if (tp + fp) > 0 else 1.0 if tp == 0 and fp == 0 else 0.0
-    recall = tp / (tp + fn) if (tp + fn) > 0 else 1.0 if tp == 0 and fn == 0 else 0.0
-    f1 = 2 * precision * recall / (precision + recall) if (precision + recall) > 0 else 0.0
+    if union > 0:
+        iou = tp / union
+    else:
+        iou = 1.0 if not (gt.any() or pr.any()) else 0.0
+
+    if (tp + fp) > 0:
+        precision = tp / (tp + fp)
+    else:
+        precision = 1.0 if tp == 0 and fp == 0 else 0.0
+
+    if (tp + fn) > 0:
+        recall = tp / (tp + fn)
+    else:
+        recall = 1.0 if tp == 0 and fn == 0 else 0.0
+
+    f1 = (
+        2 * precision * recall / (precision + recall)
+        if (precision + recall) > 0
+        else 0.0
+    )
 
     return {
         "iou": float(iou),

@@ -1,16 +1,16 @@
-from pathlib import Path
 
 import numpy as np
 import pytest
-from PIL import Image
-
-pytest.importorskip("PIL")
-pytest.importorskip("astropy")
 
 from satmask.raster.mask import overlay_mask_on_image
 
+# Import PIL/astropy in tests that need them to avoid collection-time import errors.
+
 
 def test_overlay_on_png(tmp_path):
+    pytest.importorskip("PIL")
+    from PIL import Image
+
     img_path = tmp_path / "img.png"
     out_path = tmp_path / "overlay.png"
     # create simple RGB image
@@ -25,6 +25,7 @@ def test_overlay_on_png(tmp_path):
 
 
 def test_overlay_on_fits(tmp_path):
+    pytest.importorskip("astropy")
     from astropy.io import fits
 
     fits_path = tmp_path / "img.fits"

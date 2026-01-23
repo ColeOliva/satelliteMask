@@ -19,5 +19,7 @@ def test_filter_visible_positions():
     center_dec = 0.0
     fov = 10.0
 
-    mask = filter_visible_positions(ra, dec, alt, center_ra, center_dec, fov, min_alt_deg=0.0)
+    mask = filter_visible_positions(
+        ra, dec, alt, center_ra, center_dec, fov, min_alt_deg=0.0
+    )
     assert mask.tolist() == [False, True]

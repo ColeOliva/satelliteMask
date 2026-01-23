@@ -24,8 +24,16 @@ def cli():
 )
 @click.option("--out", required=True, help="Output mask PNG")
 @click.option("--fov", default=10.0, help="Field of view in degrees (width)")
-@click.option("--samples", default=30, help="Samples per satellite across exposure")
-@click.option("--trail-width", default=3, help="Width of trail in pixels")
+@click.option(
+    "--samples",
+    default=30,
+    help="Samples per satellite across exposure",
+)
+@click.option(
+    "--trail-width",
+    default=3,
+    help="Width of trail in pixels",
+)
 @click.option(
     "--min-illumination",
     default=0.0,
@@ -34,16 +42,12 @@ def cli():
 @click.option(
     "--overlay-out",
     default=None,
-    help=(
-        "Optional PNG to save overlay of mask on image for validation"
-    ),
+    help=("Optional PNG to save overlay of mask on image for validation"),
 )
 @click.option(
     "--gt-mask",
     default=None,
-    help=(
-        "Optional ground-truth mask PNG to compute overlap metrics"
-    ),
+    help=("Optional ground-truth mask PNG to compute overlap metrics"),
 )
 def predict(
     image,
@@ -59,7 +63,9 @@ def predict(
     """Predict satellite masks for a FITS image."""
     meta = extract_fits_metadata(image)
     if not all(k in meta for k in ("date_obs", "exptime", "naxis1", "naxis2")):
-        raise RuntimeError("Missing required FITS metadata (DATE-OBS, EXPTIME, NAXIS1/NAXIS2)")
+        raise RuntimeError(
+            "Missing required FITS metadata (DATE-OBS, EXPTIME, NAXIS1/NAXIS2)"
+        )
 
     print("Loaded FITS metadata")
     sats = load_tles(tle_file)
@@ -73,7 +79,9 @@ def predict(
         center_ra = meta["ra"]
         center_dec = meta["dec"]
     else:
-        raise RuntimeError("Pointing (RA/DEC) missing from FITS header for this MVP")
+        raise RuntimeError(
+            "Pointing (RA/DEC) missing from FITS header for this MVP"
+        )
 
     # observer info (optional)
     lat = meta.get("lat")
@@ -98,10 +106,14 @@ def predict(
             elevation_m=elevation,
         )
 
-        vis_mask = filter_visible_positions(ra_deg, dec_deg, alt_deg, center_ra, center_dec, fov)
+        vis_mask = filter_visible_positions(
+            ra_deg, dec_deg, alt_deg, center_ra, center_dec, fov
+        )
         # optional illumination filtering
         if min_illumination > 0.0:
-            vis_mask = filter_by_illumination(sat, times, vis_mask, lat, lon, elevation, min_illumination)
+            vis_mask = filter_by_illumination(
+                sat, times, vis_mask, lat, lon, elevation, min_illumination
+            )
 
         if vis_mask.sum() < 2:
             continue
@@ -115,7 +127,9 @@ def predict(
             ra = ra_deg[idx]
             dec = dec_deg[idx]
             try:
-                px, py = ra_dec_to_pixel(ra, dec, center_ra, center_dec, fov, width, height)
+                px, py = ra_dec_to_pixel(
+                    ra, dec, center_ra, center_dec, fov, width, height
+                )
             except Exception:
                 prev_pt = None
                 continue

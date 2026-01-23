@@ -20,7 +20,11 @@ class DummySat:
     def at(self, times):
         # ignore times, return object with radec() method
         def radec():
-            return (DummyRA([10.0, 10.1, 10.2]), DummyDec([20.0, 20.0, 20.0]), None)
+            return (
+                DummyRA([10.0, 10.1, 10.2]),
+                DummyDec([20.0, 20.0, 20.0]),
+                None,
+            )
 
         return SimpleNamespace(radec=radec)
 
