@@ -2,7 +2,8 @@ import click
 
 from satmask.geometry.projection import ra_dec_to_pixel
 from satmask.ingest.fits import extract_fits_metadata
-from satmask.orbit.tle import load_tles, sample_satellite_radec
+from satmask.orbit.tle import (filter_visible_positions, load_tles,
+                               sample_satellite_radec)
 from satmask.raster.mask import create_blank_mask, draw_trail, save_mask_png
 
 
@@ -38,24 +39,43 @@ def predict(image, tle_file, out, fov, samples, trail_width):
     else:
         raise RuntimeError("Pointing (RA/DEC) missing from FITS header for this MVP")
 
+    # observer info (optional)
+    lat = meta.get("lat")
+    lon = meta.get("lon")
+    elevation = meta.get("elevation")
+
     mask = create_blank_mask(width, height)
 
+    kept = 0
     for sat in sats:
-        times, ra_deg, dec_deg = sample_satellite_radec(sat, meta["date_obs"], meta["exptime"], samples=samples)
-        # project consecutive pairs
-        pts = []
-        for ra, dec in zip(ra_deg, dec_deg):
+        times, ra_deg, dec_deg, alt_deg, az_deg = sample_satellite_radec(
+            sat, meta["date_obs"], meta["exptime"], samples=samples, lat=lat, lon=lon, elevation_m=elevation
+        )
+
+        vis_mask = filter_visible_positions(ra_deg, dec_deg, alt_deg, center_ra, center_dec, fov)
+        if vis_mask.sum() < 2:
+            continue
+        kept += 1
+
+        prev_pt = None
+        for idx in range(len(vis_mask)):
+            if not vis_mask[idx]:
+                prev_pt = None
+                continue
+            ra = ra_deg[idx]
+            dec = dec_deg[idx]
             try:
                 px, py = ra_dec_to_pixel(ra, dec, center_ra, center_dec, fov, width, height)
-                pts.append((px, py))
             except Exception:
-                pts.append(None)
-        # draw visible segments
-        last = None
-        for p in pts:
-            if p is not None and last is not None:
-                draw_trail(mask, last, p, trail_width)
-            last = p if p is not None else None
+                prev_pt = None
+                continue
+
+            curr_pt = (px, py)
+            if prev_pt is not None:
+                draw_trail(mask, prev_pt, curr_pt, trail_width)
+            prev_pt = curr_pt
+
+    print(f"Kept {kept} satellites after horizon/FOV filtering")
 
     save_mask_png(out, mask)
     print(f"Saved mask to {out}")
