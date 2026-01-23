@@ -128,3 +128,65 @@ def filter_visible_positions(
 
     return mask
 
+
+def compute_illumination_fraction(
+    sat: EarthSatellite, times, lat: Optional[float], lon: Optional[float], elevation_m: Optional[float]
+) -> np.ndarray:
+    """Compute illuminated fraction for satellite at given times as seen from observer.
+
+    Returns array of fractions in [0, 1]. If observer lat/lon is None, returns fraction based on phase angle between
+    sun-satellite and satellite-observer vectors computed with Earth's center as proxy for observer.
+
+    Note: This is an approximation sufficient for filtering; for precise photometry, use detailed BRDF/phase models.
+    """
+    # load ephemeris lazily
+    eph = load("de421.bsp")
+    sun = eph["sun"]
+
+    sat_pos = sat.at(times).position.km.T  # shape (n, 3)
+    sun_pos = sun.at(times).position.km.T  # shape (n, 3)
+
+    if lat is not None and lon is not None:
+        observer = wgs84.latlon(latitude_degrees=lat, longitude_degrees=lon, elevation_m=elevation_m or 0)
+        obs_pos = observer.at(times).position.km.T
+    else:
+        # use Earth's center as proxy (sub-optimal but OK for coarse filtering)
+        obs_pos = np.zeros_like(sat_pos)
+
+    v_sun = sun_pos - sat_pos
+    v_obs = obs_pos - sat_pos
+
+    # angle between v_sun and v_obs
+    dot = np.sum(v_sun * v_obs, axis=1)
+    norms = np.linalg.norm(v_sun, axis=1) * np.linalg.norm(v_obs, axis=1)
+    # avoid division by zero
+    norms = np.where(norms == 0, 1e-12, norms)
+    cos_phase = dot / norms
+    cos_phase = np.clip(cos_phase, -1.0, 1.0)
+    phase_rad = np.arccos(cos_phase)
+
+    frac = (1.0 + np.cos(phase_rad)) / 2.0
+    return frac
+
+
+def filter_by_illumination(
+    sat: EarthSatellite,
+    times,
+    vis_mask: np.ndarray,
+    lat: Optional[float],
+    lon: Optional[float],
+    elevation_m: Optional[float],
+    min_illumination: float = 0.0,
+) -> np.ndarray:
+    """Return updated visibility mask where positions have illumination fraction >= min_illumination.
+
+    Uses `compute_illumination_fraction` to estimate illuminated fraction.
+    """
+    if min_illumination <= 0.0:
+        return vis_mask
+
+    frac = compute_illumination_fraction(sat, times, lat, lon, elevation_m)
+    illum_mask = frac >= min_illumination
+    new_mask = vis_mask & illum_mask
+    return new_mask
+

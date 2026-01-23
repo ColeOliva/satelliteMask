@@ -19,3 +19,55 @@ def draw_trail(mask: np.ndarray, p1: Tuple[float, float], p2: Tuple[float, float
 
 def save_mask_png(path: str, mask: np.ndarray) -> None:
     cv2.imwrite(path, mask)
+
+
+def overlay_mask_on_image(image_path: str, mask: np.ndarray, out_path: str, alpha: float = 0.5) -> None:
+    """Overlay binary mask on image and save as PNG.
+
+    Currently supports PNG/JPEG input or FITS (if extension is .fits) by loading with OpenCV or astropy.
+    """
+    import os
+
+    from astropy.io import fits
+    from PIL import Image
+
+    # load image
+    ext = os.path.splitext(image_path)[1].lower()
+    if ext == ".fits":
+        with fits.open(image_path) as hdul:
+            data = hdul[0].data
+            # normalize to 0-255 for visualization
+            arr = data if data is not None else np.zeros_like(mask)
+            arr = arr.astype(float)
+            if arr.max() > arr.min():
+                arr = 255.0 * (arr - arr.min()) / (arr.max() - arr.min())
+            img = Image.fromarray(arr.astype(np.uint8)).convert("RGB")
+    else:
+        img = Image.open(image_path).convert("RGB")
+
+    mask_img = Image.fromarray((mask > 0).astype(np.uint8) * 255).convert("L")
+    red = Image.new("RGB", img.size, (255, 0, 0))
+    blended = Image.composite(red, img, mask_img)
+    out = Image.blend(img, blended, alpha)
+    out.save(out_path)
+
+
+def compute_overlap_metrics(gt_mask: np.ndarray, pred_mask: np.ndarray) -> dict:
+    """Compute simple overlap metrics between boolean masks.
+
+    Returns dictionary with IoU, precision, recall, and F1.
+    """
+    gt = gt_mask.astype(bool)
+    pr = pred_mask.astype(bool)
+
+    tp = np.logical_and(gt, pr).sum()
+    fp = np.logical_and(np.logical_not(gt), pr).sum()
+    fn = np.logical_and(gt, np.logical_not(pr)).sum()
+
+    union = np.logical_or(gt, pr).sum()
+    iou = tp / union if union > 0 else 1.0 if not (gt.any() or pr.any()) else 0.0
+    precision = tp / (tp + fp) if (tp + fp) > 0 else 1.0 if tp == 0 and fp == 0 else 0.0
+    recall = tp / (tp + fn) if (tp + fn) > 0 else 1.0 if tp == 0 and fn == 0 else 0.0
+    f1 = 2 * precision * recall / (precision + recall) if (precision + recall) > 0 else 0.0
+
+    return {"iou": float(iou), "precision": float(precision), "recall": float(recall), "f1": float(f1)}

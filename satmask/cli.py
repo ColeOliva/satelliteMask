@@ -19,7 +19,10 @@ def cli():
 @click.option("--fov", default=10.0, help="Field of view in degrees (width)")
 @click.option("--samples", default=30, help="Samples per satellite across exposure")
 @click.option("--trail-width", default=3, help="Width of trail in pixels")
-def predict(image, tle_file, out, fov, samples, trail_width):
+@click.option("--min-illumination", default=0.0, help="Minimum illuminated fraction [0-1] to keep samples")
+@click.option("--overlay-out", default=None, help="Optional PNG to save overlay of mask on image for validation")
+@click.option("--gt-mask", default=None, help="Optional ground-truth mask PNG to compute overlap metrics")
+def predict(image, tle_file, out, fov, samples, trail_width, min_illumination, overlay_out, gt_mask):
     """Predict satellite masks for a FITS image."""
     meta = extract_fits_metadata(image)
     if not all(k in meta for k in ("date_obs", "exptime", "naxis1", "naxis2")):
@@ -47,12 +50,20 @@ def predict(image, tle_file, out, fov, samples, trail_width):
     mask = create_blank_mask(width, height)
 
     kept = 0
+    # for validation / debugging overlays
+    from satmask.raster.mask import (compute_overlap_metrics,
+                                     overlay_mask_on_image)
+
     for sat in sats:
         times, ra_deg, dec_deg, alt_deg, az_deg = sample_satellite_radec(
             sat, meta["date_obs"], meta["exptime"], samples=samples, lat=lat, lon=lon, elevation_m=elevation
         )
 
         vis_mask = filter_visible_positions(ra_deg, dec_deg, alt_deg, center_ra, center_dec, fov)
+        # optional illumination filtering
+        if min_illumination > 0.0:
+            vis_mask = filter_by_illumination(sat, times, vis_mask, lat, lon, elevation, min_illumination)
+
         if vis_mask.sum() < 2:
             continue
         kept += 1
@@ -75,10 +86,26 @@ def predict(image, tle_file, out, fov, samples, trail_width):
                 draw_trail(mask, prev_pt, curr_pt, trail_width)
             prev_pt = curr_pt
 
-    print(f"Kept {kept} satellites after horizon/FOV filtering")
+    print(f"Kept {kept} satellites after horizon/FOV/illumination filtering")
 
     save_mask_png(out, mask)
     print(f"Saved mask to {out}")
+
+    # optional overlay / metrics
+    if overlay_out:
+        overlay_mask_on_image(image, mask, overlay_out)
+        print(f"Saved overlay to {overlay_out}")
+
+    if gt_mask:
+        from PIL import Image
+
+        gt = Image.open(gt_mask).convert("L")
+        gt_arr = np.array(gt) > 0
+        pred_arr = mask > 0
+        metrics = compute_overlap_metrics(gt_arr, pred_arr)
+        print("Validation metrics:")
+        for k, v in metrics.items():
+            print(f"  {k}: {v}")
 
 
 def main():
