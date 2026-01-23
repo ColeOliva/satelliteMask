@@ -1,0 +1,6 @@
+astropy
+skyfield
+numpy
+opencv-python
+Pillow
+click

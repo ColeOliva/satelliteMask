@@ -1,19 +1,95 @@
 # satmask ✅
 
-Generate pixel-accurate satellite masks from telescope metadata + TLEs.
+**Predict satellite tracks and generate pixel-accurate masks from telescope FITS metadata and TLEs.**
 
-MVP workflow:
-1. Read observation metadata from FITS headers.
-2. Load TLEs and propagate satellites across exposure window using Skyfield.
-3. Filter by visibility and camera FOV.
-4. Project RA/Dec (or Alt/Az) into image pixels using gnomonic projection.
-5. Rasterize trails with OpenCV into binary masks.
+## What it does ⚡
 
-Quick start (after installing dependencies):
+- Read observation metadata from FITS headers (DATE-OBS, EXPTIME, RA/DEC or ALT/AZ, image size).
+- Load and propagate TLEs across the exposure window using Skyfield.
+- Filter satellites by visibility and camera field-of-view.
+- Project celestial coordinates into image pixels (gnomonic projection).
+- Rasterize satellite trails into binary masks using OpenCV.
 
-satmask predict image.fits --tle tle.txt --out mask.png
+## Project scope & goals 🎯
 
-Project layout
+**In-scope (MVP):**
+- Accurate satellite trail prediction for single exposure FITS images.
+- CLI for generating masks from local FITS files and TLE lists.
+- Small, well-documented codebase and tests.
+
+**Out-of-scope (non-goals):**
+- Automated catalog downloads or web APIs for TLEs (users provide TLE files).
+- Full astronomy pipeline (this is focused on mask generation only).
+- Photometric brightness filtering and detailed observational quality metrics (may be added later).
+
+## Installation 🔧
+
+Prerequisites:
+- Python 3.9 or newer
+- Recommended: create and activate a virtual environment
+
+Install runtime dependencies:
+
+```bash
+python -m pip install -r requirements.txt
+```
+
+Install development/test dependencies:
+
+```bash
+python -m pip install -r requirements-dev.txt
+```
+
+Install in editable mode (developer install):
+
+```bash
+python -m pip install -e .
+```
+
+> Note: dependencies are declared in `pyproject.toml`. Using `pip install -e .` will also install them.
+
+## Quickstart / Demo 🚀
+
+A minimal demo is provided in the `demo/` folder. Example:
+
+```bash
+cd demo
+satmask predict sample.fits --tle tle.txt --out mask.png
+```
+
+This will produce `mask.png` showing predicted satellite trails for `sample.fits` using `tle.txt`.
+
+## Usage
+
+Basic CLI:
+
+```bash
+satmask predict <image.fits> --tle <tle.txt> --out <mask.png>
+```
+
+See `satmask --help` for full options and advanced flags.
+
+## Notes & gotchas ⚠️
+
+- Skyfield may download ephemeris data the first time it runs (internet access required).
+- Make sure FITS headers contain required fields (`DATE-OBS`, `EXPTIME`, `NAXIS1`, `NAXIS2`, and at least RA/DEC or Alt/Az).
+
+## Testing ✅
+
+Run the test suite with:
+
+```bash
+pytest
+```
+
+## Contributing
+
+Contributions are welcome. Please open issues or PRs for bugs and feature requests. Add tests for new behavior.
+
+---
+
+### Project layout
+
 ```
 satmask/
 ├── ingest/        # FITS metadata
