@@ -9,14 +9,21 @@ description = "Predict satellite tracks and generate pixel masks from observatio
 readme = "README.md"
 requires-python = ">=3.9"
 
-[project.dependencies]
-astropy = "*"
-skyfield = "*"
-numpy = "*"
-opencv-python = "*"
-Pillow = "*"
-click = "*"
-pytest = {optional = true}
+# Core dependencies (PEP 621 array format)
+dependencies = [
+  "astropy",
+  "skyfield",
+  "numpy",
+  "opencv-python",
+  "Pillow",
+  "click",
+]
+
+[project.optional-dependencies]
+test = ["pytest"]
 
 [project.scripts]
 satmask = "satmask.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["satmask*"]
