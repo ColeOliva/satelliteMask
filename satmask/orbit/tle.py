@@ -36,16 +36,14 @@ def load_tles(path: str) -> List[EarthSatellite]:
 
 def _build_timescale(t0, exptime_s: float, samples: int):
     ts = load.timescale()
-    # t0 is astropy.time.Time; use its UTC components
-    # allow fractional seconds by adding linspace to the second
-    times = ts.utc(
-        t0.utc.year,
-        t0.utc.month,
-        t0.utc.day,
-        t0.utc.hour,
-        t0.utc.minute,
-        t0.utc.second + np.linspace(0, exptime_s, samples),
-    )
+    # t0 is astropy.time.Time; convert to a Python datetime to access components
+    try:
+        dt = t0.to_datetime()
+    except Exception:
+        # fallback: try attributes that may exist
+        dt = getattr(t0, 'utc', t0)
+    secs = dt.second + np.linspace(0, exptime_s, samples)
+    times = ts.utc(dt.year, dt.month, dt.day, dt.hour, dt.minute, secs)
     return times
 
 

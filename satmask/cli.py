@@ -1,10 +1,14 @@
 import click
+import numpy as np
 
 from satmask.geometry.projection import ra_dec_to_pixel
 from satmask.ingest.fits import extract_fits_metadata
-from satmask.orbit.tle import (filter_visible_positions, load_tles,
+from satmask.orbit.tle import (filter_by_illumination,
+                               filter_visible_positions, load_tles,
                                sample_satellite_radec)
-from satmask.raster.mask import create_blank_mask, draw_trail, save_mask_png
+from satmask.raster.mask import (compute_overlap_metrics, create_blank_mask,
+                                 draw_trail, overlay_mask_on_image,
+                                 save_mask_png)
 
 
 @click.group()

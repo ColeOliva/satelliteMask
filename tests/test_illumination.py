@@ -34,7 +34,7 @@ def test_compute_illumination_fraction_synthetic():
     assert np.array_equal(out, vis_mask)
 
 
-def test_filter_by_illumination_rejects_when_high_threshold():
+def test_filter_by_illumination_rejects_when_high_threshold(monkeypatch):
     vis_mask = np.array([True, True, True])
 
     class SatStub:
@@ -45,7 +45,11 @@ def test_filter_by_illumination_rejects_when_high_threshold():
 
     sat = SatStub()
     times = DummyTimes()
-    # set min_illumination high, expecting many to be filtered out (function will compute some fractions)
+
+    # monkeypatch compute_illumination_fraction to return a known array
+    from satmask.orbit import tle as tle_mod
+    monkeypatch.setattr(tle_mod, 'compute_illumination_fraction', lambda s, t, lat, lon, elev: np.array([0.0, 1.0, 0.5]))
+
     out = filter_by_illumination(sat, times, vis_mask, None, None, None, min_illumination=0.99)
-    # result should be a boolean array with same length
-    assert out.shape == vis_mask.shape
+    # only the middle item should be kept
+    assert out.tolist() == [False, True, False]

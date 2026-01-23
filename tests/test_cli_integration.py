@@ -19,15 +19,16 @@ def test_cli_predict_smoke(monkeypatch, tmp_path):
     hdr = fits.Header()
     hdr['DATE-OBS'] = '2026-01-01T00:00:00'
     hdr['EXPTIME'] = 10.0
-    hdr['NAXIS1'] = 100
-    hdr['NAXIS2'] = 80
     hdr['RA'] = 150.0
     hdr['DEC'] = 20.0
     hdr['LAT-OBS'] = 34.0
     hdr['LON-OBS'] = -118.0
     hdr['ELEVATION'] = 100.0
     p = demo_dir / "test.fits"
-    fits.PrimaryHDU(header=hdr).writeto(p)
+    # create a small data array so NAXIS keywords are consistent
+    data = np.zeros((80, 100), dtype=np.uint8)
+    hdu = fits.PrimaryHDU(data=data, header=hdr)
+    hdu.writeto(p)
 
     # create a simple TLE file (won't be parsed because we monkeypatch load_tles)
     tle = demo_dir / "tle.txt"
@@ -42,7 +43,8 @@ def test_cli_predict_smoke(monkeypatch, tmp_path):
         az = [0.0, 0.0]
         return times, ra, dec, alt, az
 
-    monkeypatch.setattr('satmask.orbit.tle.sample_satellite_radec', fake_sample)
+    # patch the function used by the CLI (it imports the function at module import time)
+    monkeypatch.setattr('satmask.cli.sample_satellite_radec', fake_sample)
 
     # run CLI
     out_mask = demo_dir / "mask.png"
