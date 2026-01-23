@@ -3,7 +3,13 @@ from datetime import timedelta
 from typing import List, Optional, Tuple
 
 import numpy as np
-from skyfield.api import EarthSatellite, load, wgs84
+
+try:
+    from skyfield.api import EarthSatellite, load, wgs84
+except Exception:  # pragma: no cover - optional dependency
+    EarthSatellite = None
+    load = None
+    wgs84 = None
 
 
 def load_tles(path: str) -> List[EarthSatellite]:

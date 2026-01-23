@@ -1,5 +1,7 @@
-import numpy as np
 from types import SimpleNamespace
+
+import numpy as np
+
 from satmask.orbit.tle import compute_illumination_fraction
 
 

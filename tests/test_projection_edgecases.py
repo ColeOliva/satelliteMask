@@ -1,5 +1,6 @@
-from satmask.geometry.projection import ra_dec_to_pixel
 import math
+
+from satmask.geometry.projection import ra_dec_to_pixel
 
 
 def test_ra_wraparound_near_center():

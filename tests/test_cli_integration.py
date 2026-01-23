@@ -1,8 +1,14 @@
-from click.testing import CliRunner
-from satmask.cli import cli
+import pytest
+
+pytest.importorskip("astropy")
+
 from pathlib import Path
+
 import numpy as np
+from click.testing import CliRunner
 from PIL import Image
+
+from satmask.cli import cli
 
 
 def test_cli_predict_smoke(monkeypatch, tmp_path):

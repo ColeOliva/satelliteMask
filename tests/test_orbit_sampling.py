@@ -1,5 +1,6 @@
-import numpy as np
 from types import SimpleNamespace
+
+import numpy as np
 from astropy.time import Time
 
 from satmask.orbit.tle import sample_satellite_radec

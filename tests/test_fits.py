@@ -1,3 +1,7 @@
+import pytest
+
+pytest.importorskip("astropy")
+
 import tempfile
 
 from astropy.io import fits
