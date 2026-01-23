@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "satmask"
+version = "0.1.0"
+description = "Predict satellite tracks and generate pixel masks from observation metadata"
+readme = "README.md"
+requires-python = ">=3.9"
+
+[project.dependencies]
+astropy = "*"
+skyfield = "*"
+numpy = "*"
+opencv-python = "*"
+Pillow = "*"
+click = "*"
+pytest = {optional = true}
+
+[project.scripts]
+satmask = "satmask.cli:main"
