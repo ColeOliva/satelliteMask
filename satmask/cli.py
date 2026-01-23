@@ -6,9 +6,7 @@ from satmask.ingest.fits import extract_fits_metadata
 from satmask.orbit.tle import (filter_by_illumination,
                                filter_visible_positions, load_tles,
                                sample_satellite_radec)
-from satmask.raster.mask import (compute_overlap_metrics, create_blank_mask,
-                                 draw_trail, overlay_mask_on_image,
-                                 save_mask_png)
+from satmask.raster.mask import create_blank_mask, draw_trail, save_mask_png
 
 
 @click.group()
@@ -18,15 +16,46 @@ def cli():
 
 @cli.command()
 @click.argument("image")
-@click.option("--tle", "tle_file", required=True, help="TLE file path")
+@click.option(
+    "--tle",
+    "tle_file",
+    required=True,
+    help="TLE file path",
+)
 @click.option("--out", required=True, help="Output mask PNG")
 @click.option("--fov", default=10.0, help="Field of view in degrees (width)")
 @click.option("--samples", default=30, help="Samples per satellite across exposure")
 @click.option("--trail-width", default=3, help="Width of trail in pixels")
-@click.option("--min-illumination", default=0.0, help="Minimum illuminated fraction [0-1] to keep samples")
-@click.option("--overlay-out", default=None, help="Optional PNG to save overlay of mask on image for validation")
-@click.option("--gt-mask", default=None, help="Optional ground-truth mask PNG to compute overlap metrics")
-def predict(image, tle_file, out, fov, samples, trail_width, min_illumination, overlay_out, gt_mask):
+@click.option(
+    "--min-illumination",
+    default=0.0,
+    help="Minimum illuminated fraction [0-1] to keep samples",
+)
+@click.option(
+    "--overlay-out",
+    default=None,
+    help=(
+        "Optional PNG to save overlay of mask on image for validation"
+    ),
+)
+@click.option(
+    "--gt-mask",
+    default=None,
+    help=(
+        "Optional ground-truth mask PNG to compute overlap metrics"
+    ),
+)
+def predict(
+    image,
+    tle_file,
+    out,
+    fov,
+    samples,
+    trail_width,
+    min_illumination,
+    overlay_out,
+    gt_mask,
+):
     """Predict satellite masks for a FITS image."""
     meta = extract_fits_metadata(image)
     if not all(k in meta for k in ("date_obs", "exptime", "naxis1", "naxis2")):
@@ -60,7 +89,13 @@ def predict(image, tle_file, out, fov, samples, trail_width, min_illumination, o
 
     for sat in sats:
         times, ra_deg, dec_deg, alt_deg, az_deg = sample_satellite_radec(
-            sat, meta["date_obs"], meta["exptime"], samples=samples, lat=lat, lon=lon, elevation_m=elevation
+            sat,
+            meta["date_obs"],
+            meta["exptime"],
+            samples=samples,
+            lat=lat,
+            lon=lon,
+            elevation_m=elevation,
         )
 
         vis_mask = filter_visible_positions(ra_deg, dec_deg, alt_deg, center_ra, center_dec, fov)

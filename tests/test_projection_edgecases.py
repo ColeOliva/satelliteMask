@@ -4,7 +4,6 @@ from satmask.geometry.projection import ra_dec_to_pixel
 
 
 def test_ra_wraparound_near_center():
-    import math
     w, h = 800, 600
     center_ra, center_dec = 0.0, 0.0
     # RA 359 deg should be 1 deg west of center

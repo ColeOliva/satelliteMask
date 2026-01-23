@@ -1,4 +1,4 @@
-from typing import Any, Dict, Optional
+from typing import Any, Dict
 
 
 def extract_fits_metadata(path: str) -> Dict[str, Any]:
@@ -11,13 +11,17 @@ def extract_fits_metadata(path: str) -> Dict[str, Any]:
       - ra, dec (float, degrees) if present
       - lat, lon, alt (observer) if present
 
-    This function imports astropy lazily so tests that don't require FITS can import this module without astropy.
+    This function imports astropy lazily so tests that don't require FITS can import this module
+    without astropy.
     """
     try:
         from astropy.io import fits
         from astropy.time import Time
     except Exception as exc:  # pragma: no cover - environment dependent
-        raise RuntimeError("astropy is required to read FITS files; install astropy or run tests with astropy available") from exc
+        raise RuntimeError(
+            "astropy is required to read FITS files; install astropy or run tests with astropy "
+            "available"
+        ) from exc
 
     with fits.open(path) as hdul:
         hdr = hdul[0].header

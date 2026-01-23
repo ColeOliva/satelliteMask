@@ -1,12 +1,11 @@
-import pytest
-
-pytest.importorskip("PIL")
-pytest.importorskip("astropy")
-
 from pathlib import Path
 
 import numpy as np
+import pytest
 from PIL import Image
+
+pytest.importorskip("PIL")
+pytest.importorskip("astropy")
 
 from satmask.raster.mask import overlay_mask_on_image
 

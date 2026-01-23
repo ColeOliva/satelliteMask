@@ -10,19 +10,18 @@ from satmask.cli import cli
 
 runner = CliRunner()
 # setup files
-p = Path('tests/tmp_test.fits')
+p = Path("tests/tmp_test.fits")
 # header
 hdr = fits.Header()
-hdr['DATE-OBS'] = '2026-01-01T00:00:00'
-hdr['EXPTIME'] = 10.0
-hdr['RA'] = 150.0
-hdr['DEC'] = 20.0
-hdr['LAT-OBS'] = 34.0
-hdr['LON-OBS'] = -118.0
-hdr['ELEVATION'] = 100.0
-import numpy as np
+hdr["DATE-OBS"] = "2026-01-01T00:00:00"
+hdr["EXPTIME"] = 10.0
+hdr["RA"] = 150.0
+hdr["DEC"] = 20.0
+hdr["LAT-OBS"] = 34.0
+hdr["LON-OBS"] = -118.0
+hdr["ELEVATION"] = 100.0
 
-data = np.zeros((80,100), dtype=np.uint8)
+data = np.zeros((80, 100), dtype=np.uint8)
 hdu = fits.PrimaryHDU(data=data, header=hdr)
 hdu.writeto(p, overwrite=True)
 

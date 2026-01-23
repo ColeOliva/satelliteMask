@@ -1,12 +1,12 @@
-import pytest
-
-pytest.importorskip("astropy")
-
 from pathlib import Path
 
 import numpy as np
+import pytest
 from click.testing import CliRunner
 from PIL import Image
+
+pytest.importorskip("astropy")
+from astropy.io import fits
 
 from satmask.cli import cli
 

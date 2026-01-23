@@ -19,7 +19,14 @@ def draw_trail(mask: np.ndarray, p1: Tuple[float, float], p2: Tuple[float, float
     x1, y1 = int(round(p1[0])), int(round(p1[1]))
     x2, y2 = int(round(p2[0])), int(round(p2[1]))
     if cv2 is not None:
-        cv2.line(mask, (x1, y1), (x2, y2), color=255, thickness=trail_width, lineType=cv2.LINE_AA)
+        cv2.line(
+            mask,
+            (x1, y1),
+            (x2, y2),
+            color=255,
+            thickness=trail_width,
+            lineType=cv2.LINE_AA,
+        )
     else:
         # fallback using PIL ImageDraw
         img = Image.fromarray(mask)
@@ -57,7 +64,8 @@ def overlay_mask_on_image(image_path: str, mask: np.ndarray, out_path: str, alph
             arr = data if data is not None else np.zeros_like(mask)
             arr = arr.astype(float)
             if arr.max() > arr.min():
-                arr = 255.0 * (arr - arr.min()) / (arr.max() - arr.min())
+                denom = (arr.max() - arr.min())
+                arr = 255.0 * (arr - arr.min()) / denom
             img = Image.fromarray(arr.astype(np.uint8)).convert("RGB")
     else:
         img = Image.open(image_path).convert("RGB")
@@ -87,4 +95,9 @@ def compute_overlap_metrics(gt_mask: np.ndarray, pred_mask: np.ndarray) -> dict:
     recall = tp / (tp + fn) if (tp + fn) > 0 else 1.0 if tp == 0 and fn == 0 else 0.0
     f1 = 2 * precision * recall / (precision + recall) if (precision + recall) > 0 else 0.0
 
-    return {"iou": float(iou), "precision": float(precision), "recall": float(recall), "f1": float(f1)}
+    return {
+        "iou": float(iou),
+        "precision": float(precision),
+        "recall": float(recall),
+        "f1": float(f1),
+    }
