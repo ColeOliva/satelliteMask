@@ -2,6 +2,7 @@ import traceback
 from pathlib import Path
 
 from astropy.io import fits
+import numpy as np
 from click.testing import CliRunner
 from PIL import Image
 
